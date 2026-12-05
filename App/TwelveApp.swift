@@ -273,7 +273,7 @@ private struct MiniPlayer: View {
             .frame(minHeight: 44)
             .accessibilityLabel(active ? "Pause" : "Play")
             if !inline {
-                Button("Next", systemImage: "forward.end.fill") { playback.next() }
+                Button("Next", systemImage: "forward.fill") { playback.next() }
                     .labelStyle(.iconOnly)
                     .buttonStyle(.plain)
                     .frame(minWidth: 35, minHeight: 44)

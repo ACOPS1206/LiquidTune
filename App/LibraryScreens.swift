@@ -80,7 +80,7 @@ struct HomeScreen: View {
                 .sorted { stats.plays[$0.id, default: 0] > stats.plays[$1.id, default: 0] }
 
             ScrollView {
-                VStack(alignment: .leading, spacing: 24) {
+                VStack(alignment: .leading, spacing: 30) {
                     featuredShelf(featured, tracks: tracks, playedIDs: favoriteIDs)
                     if !recent.isEmpty { trackShelf("Recently played", recent, showAll: true, glyph: "clock") }
                     albumShelf("Discover albums", discovery, icon: "opticaldisc")
@@ -115,7 +115,7 @@ struct HomeScreen: View {
             ScrollView(.horizontal) {
                 LazyHStack(spacing: 14) {
                     ForEach(groups.prefix(8)) { group in
-                        featuredCard(group, caption: playedIDs.contains(group.id) ? "Played often" : "Discover")
+                        featuredCard(group, caption: playedIDs.contains(group.id) ? "Played often" : "Discover for you")
                     }
                 }
                 .scrollTargetLayout()
@@ -126,40 +126,41 @@ struct HomeScreen: View {
         }
     }
 
-    // Caption, title, and artist sit above square artwork, so the text never covers the cover.
+    // A tall card with the caption, title, and artist over the lower edge of the artwork.
     private func featuredCard(_ group: MusicGroup, caption: String) -> some View {
         Button {
             open(group.detail("opticaldisc"))
         } label: {
-            VStack(alignment: .leading, spacing: 0) {
-                Text(caption)
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.secondary)
-                    .textCase(.uppercase)
-                    .lineLimit(1)
-                Text(group.title)
-                    .font(.title3)
-                    .lineLimit(1)
-                    .padding(.top, 2)
-                Text((group.tracks.first?.artist).nonBlank ?? "Unknown artist")
-                    .font(.title3)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                Cover(track: group.artwork, radius: 0, placeholder: "opticaldisc")
-                    .aspectRatio(1, contentMode: .fit)
-                    .clipShape(.rect(cornerRadius: 10))
-                    .shadow(color: .black.opacity(0.18), radius: 10, y: 5)
-                    .padding(.top, 10)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .containerRelativeFrame(.horizontal) { width, _ in min(340, width * 0.84) }
+            Color.clear
+                .aspectRatio(3.0 / 4.0, contentMode: .fit)
+                .overlay { Cover(track: group.artwork, radius: 0, placeholder: "opticaldisc") }
+                .overlay(alignment: .bottomLeading) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(caption)
+                            .font(.subheadline)
+                            .foregroundStyle(.white.opacity(0.72))
+                            .lineLimit(1)
+                        Text(group.title).font(.title3.bold()).lineLimit(2)
+                        if let artist = group.tracks.first?.artist, !artist.isEmpty {
+                            Text(artist).font(.subheadline).foregroundStyle(.white.opacity(0.86)).lineLimit(1)
+                        }
+                    }
+                    .foregroundStyle(.white)
+                    .padding(16)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(alignment: .bottom) {
+                        LinearGradient(colors: [.clear, .black.opacity(0.78)], startPoint: .top, endPoint: .bottom)
+                            .padding(.top, -48)
+                    }
+                }
+                .clipShape(.rect(cornerRadius: 22))
+                .containerRelativeFrame(.horizontal) { width, _ in min(340, width * 0.63) }
         }
         .buttonStyle(PressScaleStyle(scale: 0.98))
     }
 
     private func trackShelf(_ heading: String, _ tracks: [Track], showAll: Bool = false, glyph: String = "clock") -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Divider().padding(.horizontal, gutter)
             if showAll {
                 Button {
                     open(BrowseDetail(title: heading, subtitle: "\(tracks.count) songs", glyph: glyph,
@@ -197,7 +198,6 @@ struct HomeScreen: View {
 
     private func albumShelf(_ heading: String, _ groups: [MusicGroup], icon: String) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Divider().padding(.horizontal, gutter)
             title(heading).padding(.horizontal, gutter)
             ScrollView(.horizontal) {
                 LazyHStack(spacing: 12) {
@@ -248,11 +248,15 @@ private struct ShelfTile: View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: 6) {
                 Cover(track: track, radius: 10, placeholder: glyph)
-                    .frame(height: 154)
-                Text(title).font(.subheadline).foregroundStyle(.primary)
-                if !subtitle.isEmpty { Text(subtitle).font(.footnote).foregroundStyle(.secondary) }
+                    .frame(height: 160)
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .strokeBorder(.primary.opacity(0.1))
+                    }
+                Text(title).font(.callout).foregroundStyle(.primary)
+                if !subtitle.isEmpty { Text(subtitle).font(.callout).foregroundStyle(.secondary) }
             }
-            .frame(width: 154, alignment: .leading)
+            .frame(width: 160, alignment: .leading)
             .lineLimit(1)
         }
         .buttonStyle(PressScaleStyle())
@@ -395,8 +399,8 @@ struct LibraryScreen: View {
         List {
             Section("On this device") {
                 let favorites = model.tracks.filter { model.favorites.contains($0.id) }
-                GroupRow(title: "Favorites", subtitle: "\(favorites.count) songs", artwork: nil, icon: "heart.fill") {
-                    open(BrowseDetail(title: "Favorites", subtitle: "", glyph: "heart.fill",
+                GroupRow(title: "Favorites", subtitle: "\(favorites.count) songs", artwork: nil, icon: "star.fill") {
+                    open(BrowseDetail(title: "Favorites", subtitle: "", glyph: "star.fill",
                                       artwork: favorites.first, destination: .tracks(favorites)))
                 }
                 ForEach(model.playlists) { playlist in
@@ -843,11 +847,17 @@ private struct TrackRows: View {
                 } label: {
                     HStack(spacing: 12) {
                         if layout != .standard {
+                            Image(systemName: "star.fill")
+                                .font(.system(size: 9))
+                                .foregroundStyle(.secondary)
+                                .opacity(model.favorites.contains(track.id) ? 1 : 0)
+                                .accessibilityHidden(true)
+                                .frame(width: 10)
                             let number = (layout == .album ? track.number.flatMap { $0 > 0 ? $0 : nil } : nil) ?? (position + 1)
                             Text("\(number)")
                                 .font(.subheadline.monospacedDigit())
                                 .foregroundStyle(.secondary)
-                                .frame(minWidth: 24, alignment: .leading)
+                                .frame(minWidth: 22, alignment: .leading)
                                 .accessibilityLabel("Track \(number)")
                         } else {
                             Cover(track: track, radius: 8).frame(width: 44, height: 44)
@@ -887,7 +897,7 @@ private struct TrackRows: View {
                     Button("Play next", systemImage: "text.line.first.and.arrowtriangle.forward") { model.playback.add(track, next: true) }
                     Button("Add to queue", systemImage: "text.append") { model.playback.add(track, next: false) }
                     let favorite = model.favorites.contains(track.id)
-                    Button(favorite ? "Remove favorite" : "Favorite", systemImage: favorite ? "heart.slash" : "heart") {
+                    Button(favorite ? "Remove favorite" : "Favorite", systemImage: favorite ? "star.slash" : "star") {
                         model.toggleFavorite(track)
                     }
                     Menu("Add to playlist", systemImage: "music.note.list") {

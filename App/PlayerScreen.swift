@@ -432,7 +432,7 @@ struct PlayerScreen: View {
             model.toggleFavorite(track)
         } label: {
             PlayerRoundIcon(title: favorite ? "Remove favorite" : "Favorite",
-                            icon: favorite ? "heart.fill" : "heart")
+                            icon: favorite ? "star.fill" : "star")
                 .foregroundStyle(favorite ? accent : .primary)
         }
         .buttonStyle(.plain)
@@ -708,7 +708,7 @@ struct PlayerScreen: View {
             Button {
                 playback.previous()
             } label: {
-                Label("Previous", systemImage: "backward.end.fill")
+                Label("Previous", systemImage: "backward.fill")
                     .font(.system(size: 24, weight: .semibold))
                     .frame(minHeight: 52)
                     .frame(maxWidth: .infinity)
@@ -726,17 +726,16 @@ struct PlayerScreen: View {
                             .contentTransition(.symbolEffect(.replace))
                     }
                 }
-                .font(.system(size: 34, weight: .semibold))
-                .frame(width: 58, height: 58)
-                .contentShape(.circle)
+                .font(.system(size: 44, weight: .semibold))
+                .frame(width: 72, height: 64)
+                .contentShape(.rect)
             }
             .buttonStyle(.plain)
-            .glassEffect(.regular.interactive(), in: .circle)
             .accessibilityLabel(active ? "Pause" : "Play")
             Button {
                 playback.next()
             } label: {
-                Label("Next", systemImage: "forward.end.fill")
+                Label("Next", systemImage: "forward.fill")
                     .font(.system(size: 24, weight: .semibold))
                     .frame(minHeight: 52)
                     .frame(maxWidth: .infinity)
