@@ -1177,7 +1177,7 @@ private struct LyricsScreen: View {
     @Environment(LibraryModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
-    @ScaledMetric(relativeTo: .title3) private var timedFontScale = 1.44
+    @ScaledMetric(relativeTo: .title3) private var timedFontScale = 1.2
     @ScaledMetric(relativeTo: .title3) private var plainFontScale = 1.155
     @State private var state = LoadState.loading
     @State private var follow = true
@@ -1494,6 +1494,7 @@ private struct LyricsScreen: View {
             .tracking(tracking)
             .lineHeight(.exact(points: lineHeight))
             .foregroundStyle(selected || !timed ? .primary : .secondary)
+            .scaleEffect(shouldAnimateScroll && timed && !selected ? 0.94 : 1, anchor: .leading)
             .multilineTextAlignment(.leading)
             .frame(maxWidth: .infinity, alignment: .leading)
             .fixedSize(horizontal: false, vertical: true)
@@ -1503,6 +1504,7 @@ private struct LyricsScreen: View {
             .opacity(opacity)
             .animation(shouldAnimateScroll ? .easeOut(duration: 0.115) : nil, value: blurRadius)
             .animation(shouldAnimateScroll ? .easeOut(duration: 0.28) : nil, value: opacity)
+            .animation(shouldAnimateScroll ? .smooth(duration: 0.38) : nil, value: selected)
             .contentShape(Rectangle())
     }
 
