@@ -80,12 +80,12 @@ struct HomeScreen: View {
                 .sorted { stats.plays[$0.id, default: 0] > stats.plays[$1.id, default: 0] }
 
             ScrollView {
-                VStack(alignment: .leading, spacing: 30) {
-                    featuredShelf(featured, tracks: tracks)
-                    if !recent.isEmpty { trackShelf("Recently played", recent, showAll: true) }
+                VStack(alignment: .leading, spacing: 24) {
+                    featuredShelf(featured, tracks: tracks, playedIDs: favoriteIDs)
+                    if !recent.isEmpty { trackShelf("Recently played", recent, showAll: true, glyph: "clock") }
                     albumShelf("Discover albums", discovery, icon: "opticaldisc")
                     if !mostPlayed.isEmpty {
-                        trackShelf("Most played songs", mostPlayed)
+                        trackShelf("Most played songs", mostPlayed, showAll: true, glyph: "play.circle")
                         albumShelf("Most played albums", favorites, icon: "opticaldisc")
                         albumShelf("Most played artists", rankedGroups(MusicGroup.group(tracks, by: "Artists"), stats: stats), icon: "person")
                         albumShelf("Most played genres", rankedGroups(MusicGroup.group(tracks, by: "Genres"), stats: stats), icon: "music.quarternote.3")
@@ -100,7 +100,7 @@ struct HomeScreen: View {
         Text(value).font(.title2.bold()).accessibilityAddTraits(.isHeader)
     }
 
-    private func featuredShelf(_ groups: [MusicGroup], tracks: [Track]) -> some View {
+    private func featuredShelf(_ groups: [MusicGroup], tracks: [Track], playedIDs: Set<String>) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 title("Featured albums")
@@ -115,7 +115,7 @@ struct HomeScreen: View {
             ScrollView(.horizontal) {
                 LazyHStack(spacing: 14) {
                     ForEach(groups.prefix(8)) { group in
-                        featuredCard(group)
+                        featuredCard(group, caption: playedIDs.contains(group.id) ? "Played often" : "Discover")
                     }
                 }
                 .scrollTargetLayout()
@@ -126,38 +126,43 @@ struct HomeScreen: View {
         }
     }
 
-    private func featuredCard(_ group: MusicGroup) -> some View {
+    // Caption, title, and artist sit above square artwork, so the text never covers the cover.
+    private func featuredCard(_ group: MusicGroup, caption: String) -> some View {
         Button {
             open(group.detail("opticaldisc"))
         } label: {
-            Cover(track: group.artwork, radius: 0, placeholder: "opticaldisc")
-                .frame(height: 280)
-                .overlay(alignment: .bottomLeading) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(group.title).font(.title3.bold()).lineLimit(2)
-                        if let artist = group.tracks.first?.artist, !artist.isEmpty {
-                            Text(artist).font(.subheadline).foregroundStyle(.white.opacity(0.86)).lineLimit(1)
-                        }
-                    }
-                    .foregroundStyle(.white)
-                    .padding(16)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(alignment: .bottom) {
-                        LinearGradient(colors: [.clear, .black.opacity(0.96)], startPoint: .top, endPoint: .bottom)
-                            .padding(.top, -30)
-                    }
-                }
-                .clipShape(.rect(cornerRadius: 22))
-                .containerRelativeFrame(.horizontal) { width, _ in min(275, width * 0.74) }
+            VStack(alignment: .leading, spacing: 0) {
+                Text(caption)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .textCase(.uppercase)
+                    .lineLimit(1)
+                Text(group.title)
+                    .font(.title3)
+                    .lineLimit(1)
+                    .padding(.top, 2)
+                Text((group.tracks.first?.artist).nonBlank ?? "Unknown artist")
+                    .font(.title3)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                Cover(track: group.artwork, radius: 0, placeholder: "opticaldisc")
+                    .aspectRatio(1, contentMode: .fit)
+                    .clipShape(.rect(cornerRadius: 10))
+                    .shadow(color: .black.opacity(0.18), radius: 10, y: 5)
+                    .padding(.top, 10)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .containerRelativeFrame(.horizontal) { width, _ in min(340, width * 0.84) }
         }
-        .buttonStyle(PressScaleStyle(scale: 0.97))
+        .buttonStyle(PressScaleStyle(scale: 0.98))
     }
 
-    private func trackShelf(_ heading: String, _ tracks: [Track], showAll: Bool = false) -> some View {
+    private func trackShelf(_ heading: String, _ tracks: [Track], showAll: Bool = false, glyph: String = "clock") -> some View {
         VStack(alignment: .leading, spacing: 10) {
+            Divider().padding(.horizontal, gutter)
             if showAll {
                 Button {
-                    open(BrowseDetail(title: heading, subtitle: "\(tracks.count) songs", glyph: "clock",
+                    open(BrowseDetail(title: heading, subtitle: "\(tracks.count) songs", glyph: glyph,
                                       artwork: tracks.first, destination: .tracks(tracks)))
                 } label: {
                     HStack(spacing: 6) {
@@ -192,6 +197,7 @@ struct HomeScreen: View {
 
     private func albumShelf(_ heading: String, _ groups: [MusicGroup], icon: String) -> some View {
         VStack(alignment: .leading, spacing: 10) {
+            Divider().padding(.horizontal, gutter)
             title(heading).padding(.horizontal, gutter)
             ScrollView(.horizontal) {
                 LazyHStack(spacing: 12) {
@@ -241,10 +247,10 @@ private struct ShelfTile: View {
     var body: some View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: 6) {
-                Cover(track: track, radius: 13, placeholder: glyph)
+                Cover(track: track, radius: 10, placeholder: glyph)
                     .frame(height: 154)
-                Text(title).font(.subheadline.weight(.medium)).foregroundStyle(.primary)
-                if !subtitle.isEmpty { Text(subtitle).font(.caption).foregroundStyle(.secondary) }
+                Text(title).font(.subheadline).foregroundStyle(.primary)
+                if !subtitle.isEmpty { Text(subtitle).font(.footnote).foregroundStyle(.secondary) }
             }
             .frame(width: 154, alignment: .leading)
             .lineLimit(1)
