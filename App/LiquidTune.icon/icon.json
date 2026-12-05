@@ -1,8 +1,8 @@
 {
   "fill" : {
     "linear-gradient" : [
-      "display-p3:0.80784,0.74510,0.84706,1.00000",
-      "srgb:0.56078,0.70196,0.86667,1.00000"
+      "srgb:0.54510,0.48627,0.94118,1.00000",
+      "srgb:0.22745,0.65098,0.95686,1.00000"
     ]
   },
   "groups" : [
@@ -12,8 +12,8 @@
           "fill" : {
             "solid" : "srgb:1.00000,1.00000,1.00000,1.00000"
           },
-          "image-name" : "Apple_Music_logo.svg",
-          "name" : "Apple_Music_logo",
+          "image-name" : "LiquidTune_glyph.svg",
+          "name" : "LiquidTune_glyph",
           "position" : {
             "scale" : 3,
             "translation-in-points" : [

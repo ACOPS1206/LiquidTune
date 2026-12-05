@@ -284,7 +284,7 @@ struct PlayerScreen: View {
             .frame(maxWidth: .infinity)
         } else {
             VStack(spacing: 12) {
-                detailHeader(track)
+                detailHeader(track, showsSeek: mode != .queue)
                 stage(for: track, viewport: viewport)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 if mode == .lyrics {
@@ -295,6 +295,8 @@ struct PlayerScreen: View {
                         }
                         playerTools(showsVolume: !showsLyricsControls)
                     }
+                } else if mode == .queue {
+                    queueDeck
                 } else {
                     playerTools()
                 }
@@ -361,7 +363,7 @@ struct PlayerScreen: View {
             .buttonStyle(.plain)
             .glassEffect(.regular.interactive(), in: .circle)
 
-            seekBar(showFormat: false, compact: true)
+            seekBar(showFormat: false, compact: true, showsTimes: false)
 
             Button {
                 landscapeControlActivity += 1
@@ -381,7 +383,7 @@ struct PlayerScreen: View {
         }
     }
 
-    private func detailHeader(_ track: Track) -> some View {
+    private func detailHeader(_ track: Track, showsSeek: Bool = true) -> some View {
         HStack(alignment: .top, spacing: 14) {
             Button {
                 switchMode(to: .artwork)
@@ -398,7 +400,7 @@ struct PlayerScreen: View {
                     favoriteButton(track)
                     playbackOptions()
                 }
-                if mode != .lyrics { seekBar(showFormat: false) }
+                if mode != .lyrics, showsSeek { seekBar(showFormat: false, showsTimes: false) }
             }
         }
     }
@@ -544,9 +546,25 @@ struct PlayerScreen: View {
         }
     }
 
+    // Progress with elapsed time and format, transport, and volume under the queue list.
+    private var queueDeck: some View {
+        VStack(spacing: 6) {
+            seekBar()
+            transportRow(includesModes: false)
+                .padding(.vertical, 4)
+            HStack(spacing: 10) {
+                Image(systemName: "speaker.fill").font(.caption).accessibilityHidden(true)
+                SystemVolumeSlider().frame(height: 32)
+                Image(systemName: "speaker.wave.3.fill").font(.caption).accessibilityHidden(true)
+            }
+            .foregroundStyle(.secondary)
+            playerTools(showsVolume: false)
+        }
+    }
+
     private var lyricsControls: some View {
         VStack(spacing: 4) {
-            seekBar(showFormat: false, compact: true)
+            seekBar(showFormat: false, compact: true, showsTimes: false)
             transport
                 .padding(.vertical, 10)
             SystemVolumeSlider().frame(height: 32)
@@ -625,7 +643,7 @@ struct PlayerScreen: View {
         self.previousIdleTimerDisabled = nil
     }
 
-    private func seekBar(showFormat: Bool = true, compact: Bool = false) -> some View {
+    private func seekBar(showFormat: Bool = true, compact: Bool = false, showsTimes: Bool = true) -> some View {
         let duration = playback.duration.isFinite ? max(0, playback.duration) : 0
         let position = draftPosition ?? playback.position
         let value = position.isFinite ? max(0, min(position, duration)) : 0
@@ -634,7 +652,7 @@ struct PlayerScreen: View {
                 .frame(height: compact ? 34 : 44)
                 .id(playback.queue.current?.id)
 
-            if mode == .artwork {
+            if showsTimes {
                 HStack {
                     Text(clock(value))
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -697,14 +715,19 @@ struct PlayerScreen: View {
         return (layoutDirection == .rightToLeft ? 1 - fraction : fraction) * duration
     }
 
-    private var transport: some View {
+    private var transport: some View { transportRow(includesModes: true) }
+
+    // The queue view shows Shuffle and Repeat above the list, so it leaves them out here.
+    private func transportRow(includesModes: Bool) -> some View {
         let active = playback.playing || playback.waiting
         let shuffled = playback.queue.shuffled
         let repeatMode = playback.queue.repeatMode
         return HStack(spacing: 0) {
-            toolButton("Shuffle", icon: "shuffle") { playback.toggleShuffle() }
-                .foregroundStyle(shuffled ? accent : Color.secondary)
-                .accessibilityAddTraits(shuffled ? .isSelected : [])
+            if includesModes {
+                toolButton("Shuffle", icon: "shuffle") { playback.toggleShuffle() }
+                    .foregroundStyle(shuffled ? accent : Color.secondary)
+                    .accessibilityAddTraits(shuffled ? .isSelected : [])
+            }
             Button {
                 playback.previous()
             } label: {
@@ -742,11 +765,13 @@ struct PlayerScreen: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            toolButton("Repeat \(repeatMode.rawValue)", icon: repeatMode == .one ? "repeat.1" : "repeat") {
-                playback.cycleRepeat()
+            if includesModes {
+                toolButton("Repeat \(repeatMode.rawValue)", icon: repeatMode == .one ? "repeat.1" : "repeat") {
+                    playback.cycleRepeat()
+                }
+                .foregroundStyle(repeatMode == .off ? Color.secondary : accent)
+                .accessibilityAddTraits(repeatMode == .off ? [] : .isSelected)
             }
-            .foregroundStyle(repeatMode == .off ? Color.secondary : accent)
-            .accessibilityAddTraits(repeatMode == .off ? [] : .isSelected)
         }
         .labelStyle(.iconOnly)
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.22), value: active)
@@ -932,7 +957,12 @@ private struct QueueScreen: View {
                     .disabled(upcoming.isEmpty)
             }
             HStack(spacing: 8) {
-                Text("Queue").font(.headline).accessibilityAddTraits(.isHeader)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Up next").font(.title3.bold()).accessibilityAddTraits(.isHeader)
+                    if let album = playback.current?.album, !album.isEmpty {
+                        Text("From \(album)").font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                }
                 Spacer()
                 if !upcoming.isEmpty, upcoming.allSatisfy({ $0.track.duration > 0 }) {
                     let duration = clock(upcoming.reduce(0) { $0 + $1.track.duration })
@@ -974,12 +1004,12 @@ private struct QueueScreen: View {
                 playback.select(entry.id)
             } label: {
                 HStack(spacing: 10) {
-                    Cover(track: track, radius: 7).frame(width: 42, height: 42)
+                    Cover(track: track, radius: 7).frame(width: 50, height: 50)
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(track.title).font(.subheadline.weight(.medium))
-                        let subtitle = [track.album, track.artist].filter { !$0.isEmpty }.joined(separator: " · ")
+                        Text(track.title).font(.callout)
+                        let subtitle = [track.artist.isEmpty ? track.album : track.artist].filter { !$0.isEmpty }.joined()
                         if !subtitle.isEmpty {
-                            Text(subtitle).font(.caption).foregroundStyle(.secondary)
+                            Text(subtitle).font(.callout).foregroundStyle(.secondary)
                         }
                     }
                     .lineLimit(1)
