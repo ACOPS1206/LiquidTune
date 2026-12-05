@@ -213,6 +213,7 @@ struct Cover: View {
     var radius: CGFloat = 12
     var placeholder = "music.note"
     @Environment(LibraryModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var image: UIImage?
 
     var body: some View {
@@ -221,12 +222,15 @@ struct Cover: View {
                 Rectangle().fill(.quaternary)
                 if let image = knownImage ?? image {
                     Image(uiImage: image).resizable().scaledToFill()
+                        .transition(.opacity)
                 } else {
                     Image(systemName: placeholder)
                         .font(.system(size: min(proxy.size.width / 2, 50)))
                         .foregroundStyle(.secondary)
+                        .transition(.opacity)
                 }
             }
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.25), value: (knownImage ?? image) != nil)
             .frame(width: proxy.size.width, height: proxy.size.height)
             .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
         }

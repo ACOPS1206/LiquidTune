@@ -150,7 +150,7 @@ struct HomeScreen: View {
                 .clipShape(.rect(cornerRadius: 22))
                 .containerRelativeFrame(.horizontal) { width, _ in min(275, width * 0.74) }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressScaleStyle(scale: 0.97))
     }
 
     private func trackShelf(_ heading: String, _ tracks: [Track], showAll: Bool = false) -> some View {
@@ -208,12 +208,35 @@ struct HomeScreen: View {
     }
 }
 
+// Shrinks a control slightly while it is pressed. Skipped when Reduce Motion is on.
+private struct PressScaleStyle: ButtonStyle {
+    var scale: CGFloat = 0.96
+
+    func makeBody(configuration: Configuration) -> some View {
+        PressScaleBody(configuration: configuration, scale: scale)
+    }
+
+    private struct PressScaleBody: View {
+        let configuration: ButtonStyleConfiguration
+        let scale: CGFloat
+        @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+        var body: some View {
+            configuration.label
+                .scaleEffect(configuration.isPressed && !reduceMotion ? scale : 1)
+                .opacity(configuration.isPressed ? 0.88 : 1)
+                .animation(reduceMotion ? nil : .snappy(duration: 0.18), value: configuration.isPressed)
+        }
+    }
+}
+
 private struct ShelfTile: View {
     let title: String
     let subtitle: String
     let track: Track?
     let glyph: String
     let action: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Button(action: action) {
@@ -226,7 +249,12 @@ private struct ShelfTile: View {
             .frame(width: 154, alignment: .leading)
             .lineLimit(1)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressScaleStyle())
+        .scrollTransition(axis: .horizontal) { content, phase in
+            content
+                .opacity(reduceMotion || phase.isIdentity ? 1 : 0.55)
+                .scaleEffect(reduceMotion || phase.isIdentity ? 1 : 0.94)
+        }
     }
 }
 
@@ -234,6 +262,7 @@ struct LibraryScreen: View {
     let open: (BrowseDetail) -> Void
     let importFiles: () -> Void
     @Environment(LibraryModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var section = "Albums"
     @State private var ascending = true
     @State private var newPlaylist = false
@@ -245,8 +274,11 @@ struct LibraryScreen: View {
             libraryHeader
 
             libraryContent
+                .id(section)
+                .transition(.opacity)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        .animation(reduceMotion ? nil : .smooth(duration: 0.25), value: section)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -793,6 +825,7 @@ private struct TrackRows: View {
     enum Layout { case standard, album, playlist }
     var layout: Layout = .standard
     @Environment(LibraryModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var createWithTrack: Track?
     @State private var name = ""
 
@@ -822,6 +855,13 @@ private struct TrackRows: View {
                         }
                         .lineLimit(1)
                         Spacer(minLength: 4)
+                        if model.playback.current?.id == track.id {
+                            Image(systemName: "waveform")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .symbolEffect(.variableColor.iterative, isActive: model.playback.playing && !reduceMotion)
+                                .accessibilityLabel("Now playing")
+                        }
                         if track.duration > 0 {
                             Text(clock(track.duration)).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                         }

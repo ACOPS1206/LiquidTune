@@ -3,15 +3,30 @@ name: Build unsigned IPA
 on:
   push:
     branches: [main]
+    tags: ['v*']
     paths:
       - 'App/**'
       - 'Core/**'
       - 'LiquidTune.xcodeproj/**'
       - 'Scripts/build-unsigned-ipa.sh'
+      - '.github/workflows/ipa.yml'
+  pull_request:
+    paths:
+      - 'App/**'
+      - 'Core/**'
+      - 'LiquidTune.xcodeproj/**'
+      - 'Scripts/build-unsigned-ipa.sh'
+      - '.github/workflows/ipa.yml'
   workflow_dispatch:
 
+# Publishing a release needs write access. Pull requests only get a read-only token.
 permissions:
-  contents: read
+  contents: write
+
+# A main build deletes and recreates the "latest" release, so never cancel it halfway.
+concurrency:
+  group: ipa-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build-ipa:
@@ -30,3 +45,28 @@ jobs:
           name: LiquidTune-unsigned-ipa
           path: build/LiquidTune-unsigned.ipa
           if-no-files-found: error
+
+      # Every main build replaces the "latest" release, so the README can link to
+      # releases/latest/download/LiquidTune-unsigned.ipa and never goes stale.
+      - name: Publish latest release
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete latest --cleanup-tag --yes || true
+          gh release create latest build/LiquidTune-unsigned.ipa \
+            --target "$GITHUB_SHA" \
+            --title "LiquidTune (latest main build)" \
+            --notes "Unsigned IPA built from ${GITHUB_SHA::7}. Sign it before installing." \
+            --latest
+
+      # Pushing a v* tag keeps a permanent, versioned copy without taking over "latest".
+      - name: Publish tagged release
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" build/LiquidTune-unsigned.ipa \
+            --title "LiquidTune $GITHUB_REF_NAME" \
+            --generate-notes \
+            --latest=false
