@@ -26,11 +26,11 @@ The screen stays awake while the full-screen player, lyrics, or queue is open.
 
 Requires **iOS or iPadOS 26.0 or later**.
 
-<a href="https://github.com/ACOPS1206/LiquidTune/actions/runs/45742320574/artifacts/15081314060">
+<a href="https://github.com/ACOPS1206/LiquidTune/releases/latest/download/LiquidTune-unsigned.ipa">
   <img src="./Download.png" width="200" alt="Download LiquidTune IPA">
 </a>
 
-Open the latest successful [GitHub Actions build](https://github.com/ACOPS1206/LiquidTune/actions/workflows/ipa.yml) and download the **LiquidTune-unsigned-ipa** artifact. Extract the ZIP to get `LiquidTune-unsigned.ipa`. The IPA requires signing before installation.
+The button always downloads `LiquidTune-unsigned.ipa` from the newest build of `main`. Older builds are on the [Releases](https://github.com/ACOPS1206/LiquidTune/releases) page, and every build is also available as a **LiquidTune-unsigned-ipa** artifact in [GitHub Actions](https://github.com/ACOPS1206/LiquidTune/actions/workflows/ipa.yml). The IPA requires signing before installation.
 
 ## Build from source
 

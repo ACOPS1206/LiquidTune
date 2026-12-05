@@ -81,11 +81,11 @@ struct HomeScreen: View {
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 30) {
-                    featuredShelf(featured, tracks: tracks)
-                    if !recent.isEmpty { trackShelf("Recently played", recent, showAll: true) }
+                    featuredShelf(featured, tracks: tracks, playedIDs: favoriteIDs)
+                    if !recent.isEmpty { trackShelf("Recently played", recent, showAll: true, glyph: "clock") }
                     albumShelf("Discover albums", discovery, icon: "opticaldisc")
                     if !mostPlayed.isEmpty {
-                        trackShelf("Most played songs", mostPlayed)
+                        trackShelf("Most played songs", mostPlayed, showAll: true, glyph: "play.circle")
                         albumShelf("Most played albums", favorites, icon: "opticaldisc")
                         albumShelf("Most played artists", rankedGroups(MusicGroup.group(tracks, by: "Artists"), stats: stats), icon: "person")
                         albumShelf("Most played genres", rankedGroups(MusicGroup.group(tracks, by: "Genres"), stats: stats), icon: "music.quarternote.3")
@@ -100,7 +100,7 @@ struct HomeScreen: View {
         Text(value).font(.title2.bold()).accessibilityAddTraits(.isHeader)
     }
 
-    private func featuredShelf(_ groups: [MusicGroup], tracks: [Track]) -> some View {
+    private func featuredShelf(_ groups: [MusicGroup], tracks: [Track], playedIDs: Set<String>) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 title("Featured albums")
@@ -115,7 +115,7 @@ struct HomeScreen: View {
             ScrollView(.horizontal) {
                 LazyHStack(spacing: 14) {
                     ForEach(groups.prefix(8)) { group in
-                        featuredCard(group)
+                        featuredCard(group, caption: playedIDs.contains(group.id) ? "Played often" : "Discover for you")
                     }
                 }
                 .scrollTargetLayout()
@@ -126,14 +126,20 @@ struct HomeScreen: View {
         }
     }
 
-    private func featuredCard(_ group: MusicGroup) -> some View {
+    // A tall card with the caption, title, and artist over the lower edge of the artwork.
+    private func featuredCard(_ group: MusicGroup, caption: String) -> some View {
         Button {
             open(group.detail("opticaldisc"))
         } label: {
-            Cover(track: group.artwork, radius: 0, placeholder: "opticaldisc")
-                .frame(height: 280)
+            Color.clear
+                .aspectRatio(3.0 / 4.0, contentMode: .fit)
+                .overlay { Cover(track: group.artwork, radius: 0, placeholder: "opticaldisc") }
                 .overlay(alignment: .bottomLeading) {
-                    VStack(alignment: .leading, spacing: 4) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(caption)
+                            .font(.subheadline)
+                            .foregroundStyle(.white.opacity(0.72))
+                            .lineLimit(1)
                         Text(group.title).font(.title3.bold()).lineLimit(2)
                         if let artist = group.tracks.first?.artist, !artist.isEmpty {
                             Text(artist).font(.subheadline).foregroundStyle(.white.opacity(0.86)).lineLimit(1)
@@ -143,21 +149,21 @@ struct HomeScreen: View {
                     .padding(16)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(alignment: .bottom) {
-                        LinearGradient(colors: [.clear, .black.opacity(0.96)], startPoint: .top, endPoint: .bottom)
-                            .padding(.top, -30)
+                        LinearGradient(colors: [.clear, .black.opacity(0.78)], startPoint: .top, endPoint: .bottom)
+                            .padding(.top, -48)
                     }
                 }
                 .clipShape(.rect(cornerRadius: 22))
-                .containerRelativeFrame(.horizontal) { width, _ in min(275, width * 0.74) }
+                .containerRelativeFrame(.horizontal) { width, _ in min(340, width * 0.63) }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressScaleStyle(scale: 0.98))
     }
 
-    private func trackShelf(_ heading: String, _ tracks: [Track], showAll: Bool = false) -> some View {
+    private func trackShelf(_ heading: String, _ tracks: [Track], showAll: Bool = false, glyph: String = "clock") -> some View {
         VStack(alignment: .leading, spacing: 10) {
             if showAll {
                 Button {
-                    open(BrowseDetail(title: heading, subtitle: "\(tracks.count) songs", glyph: "clock",
+                    open(BrowseDetail(title: heading, subtitle: "\(tracks.count) songs", glyph: glyph,
                                       artwork: tracks.first, destination: .tracks(tracks)))
                 } label: {
                     HStack(spacing: 6) {
@@ -208,25 +214,57 @@ struct HomeScreen: View {
     }
 }
 
+// Shrinks a control slightly while it is pressed. Skipped when Reduce Motion is on.
+private struct PressScaleStyle: ButtonStyle {
+    var scale: CGFloat = 0.96
+
+    func makeBody(configuration: Configuration) -> some View {
+        PressScaleBody(configuration: configuration, scale: scale)
+    }
+
+    private struct PressScaleBody: View {
+        let configuration: ButtonStyleConfiguration
+        let scale: CGFloat
+        @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+        var body: some View {
+            configuration.label
+                .scaleEffect(configuration.isPressed && !reduceMotion ? scale : 1)
+                .opacity(configuration.isPressed ? 0.88 : 1)
+                .animation(reduceMotion ? nil : .snappy(duration: 0.18), value: configuration.isPressed)
+        }
+    }
+}
+
 private struct ShelfTile: View {
     let title: String
     let subtitle: String
     let track: Track?
     let glyph: String
     let action: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: 6) {
-                Cover(track: track, radius: 13, placeholder: glyph)
-                    .frame(height: 154)
-                Text(title).font(.subheadline.weight(.medium)).foregroundStyle(.primary)
-                if !subtitle.isEmpty { Text(subtitle).font(.caption).foregroundStyle(.secondary) }
+                Cover(track: track, radius: 10, placeholder: glyph)
+                    .frame(height: 160)
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .strokeBorder(.primary.opacity(0.1))
+                    }
+                Text(title).font(.callout).foregroundStyle(.primary)
+                if !subtitle.isEmpty { Text(subtitle).font(.callout).foregroundStyle(.secondary) }
             }
-            .frame(width: 154, alignment: .leading)
+            .frame(width: 160, alignment: .leading)
             .lineLimit(1)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressScaleStyle())
+        .scrollTransition(axis: .horizontal) { content, phase in
+            content
+                .opacity(reduceMotion || phase.isIdentity ? 1 : 0.55)
+                .scaleEffect(reduceMotion || phase.isIdentity ? 1 : 0.94)
+        }
     }
 }
 
@@ -234,6 +272,7 @@ struct LibraryScreen: View {
     let open: (BrowseDetail) -> Void
     let importFiles: () -> Void
     @Environment(LibraryModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var section = "Albums"
     @State private var ascending = true
     @State private var newPlaylist = false
@@ -245,8 +284,11 @@ struct LibraryScreen: View {
             libraryHeader
 
             libraryContent
+                .id(section)
+                .transition(.opacity)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        .animation(reduceMotion ? nil : .smooth(duration: 0.25), value: section)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -357,8 +399,8 @@ struct LibraryScreen: View {
         List {
             Section("On this device") {
                 let favorites = model.tracks.filter { model.favorites.contains($0.id) }
-                GroupRow(title: "Favorites", subtitle: "\(favorites.count) songs", artwork: nil, icon: "heart.fill") {
-                    open(BrowseDetail(title: "Favorites", subtitle: "", glyph: "heart.fill",
+                GroupRow(title: "Favorites", subtitle: "\(favorites.count) songs", artwork: nil, icon: "star.fill") {
+                    open(BrowseDetail(title: "Favorites", subtitle: "", glyph: "star.fill",
                                       artwork: favorites.first, destination: .tracks(favorites)))
                 }
                 ForEach(model.playlists) { playlist in
@@ -793,6 +835,7 @@ private struct TrackRows: View {
     enum Layout { case standard, album, playlist }
     var layout: Layout = .standard
     @Environment(LibraryModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var createWithTrack: Track?
     @State private var name = ""
 
@@ -804,11 +847,17 @@ private struct TrackRows: View {
                 } label: {
                     HStack(spacing: 12) {
                         if layout != .standard {
+                            Image(systemName: "star.fill")
+                                .font(.system(size: 9))
+                                .foregroundStyle(.secondary)
+                                .opacity(model.favorites.contains(track.id) ? 1 : 0)
+                                .accessibilityHidden(true)
+                                .frame(width: 10)
                             let number = (layout == .album ? track.number.flatMap { $0 > 0 ? $0 : nil } : nil) ?? (position + 1)
                             Text("\(number)")
                                 .font(.subheadline.monospacedDigit())
                                 .foregroundStyle(.secondary)
-                                .frame(minWidth: 24, alignment: .leading)
+                                .frame(minWidth: 22, alignment: .leading)
                                 .accessibilityLabel("Track \(number)")
                         } else {
                             Cover(track: track, radius: 8).frame(width: 44, height: 44)
@@ -822,6 +871,13 @@ private struct TrackRows: View {
                         }
                         .lineLimit(1)
                         Spacer(minLength: 4)
+                        if model.playback.current?.id == track.id {
+                            Image(systemName: "waveform")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .symbolEffect(.variableColor.iterative, isActive: model.playback.playing && !reduceMotion)
+                                .accessibilityLabel("Now playing")
+                        }
                         if track.duration > 0 {
                             Text(clock(track.duration)).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                         }
@@ -841,7 +897,7 @@ private struct TrackRows: View {
                     Button("Play next", systemImage: "text.line.first.and.arrowtriangle.forward") { model.playback.add(track, next: true) }
                     Button("Add to queue", systemImage: "text.append") { model.playback.add(track, next: false) }
                     let favorite = model.favorites.contains(track.id)
-                    Button(favorite ? "Remove favorite" : "Favorite", systemImage: favorite ? "heart.slash" : "heart") {
+                    Button(favorite ? "Remove favorite" : "Favorite", systemImage: favorite ? "star.slash" : "star") {
                         model.toggleFavorite(track)
                     }
                     Menu("Add to playlist", systemImage: "music.note.list") {

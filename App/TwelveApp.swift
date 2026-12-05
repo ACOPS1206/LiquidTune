@@ -55,6 +55,7 @@ struct TwelveRoot: View {
     @State private var showPlayer = false
     @State private var showImport = false
     @State private var importFromSettings = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         tabs
@@ -193,21 +194,30 @@ struct TwelveRoot: View {
 
     @ViewBuilder private var sourceStatus: some View {
         if let id = model.activeServer {
-            if model.loading.contains(id) {
-                ProgressView("Updating library")
-                    .font(.footnote)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 8)
-            }
-            if let message = model.sourceMessages[id] {
-                HStack {
-                    Text(message).font(.footnote)
-                    Spacer(minLength: 6)
-                    Button("Retry") { model.requestRefresh(id) }.buttonStyle(.glass)
+            let isLoading = model.loading.contains(id)
+            let message = model.sourceMessages[id]
+            let banner: AnyTransition = reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity)
+            VStack(spacing: 0) {
+                if isLoading {
+                    ProgressView("Updating library")
+                        .font(.footnote)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 8)
+                        .transition(banner)
                 }
-                .padding(.horizontal)
-                .padding(.vertical, 6)
+                if let message {
+                    HStack {
+                        Text(message).font(.footnote)
+                        Spacer(minLength: 6)
+                        Button("Retry") { model.requestRefresh(id) }.buttonStyle(.glass)
+                    }
+                    .padding(.horizontal)
+                    .padding(.vertical, 6)
+                    .transition(banner)
+                }
             }
+            .animation(.smooth(duration: 0.28), value: isLoading)
+            .animation(.smooth(duration: 0.28), value: message)
         }
     }
 }
@@ -217,6 +227,7 @@ private struct MiniPlayer: View {
     let open: () -> Void
     @Environment(LibraryModel.self) private var model
     @Environment(\.tabViewBottomAccessoryPlacement) private var placement
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var inline: Bool { placement == .inline }
 
@@ -236,6 +247,8 @@ private struct MiniPlayer: View {
                         }
                     }
                     .lineLimit(1)
+                    .contentTransition(.opacity)
+                    .animation(reduceMotion ? nil : .smooth(duration: 0.25), value: track.id)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .padding(.vertical, inline ? 2 : 5)
@@ -260,7 +273,7 @@ private struct MiniPlayer: View {
             .frame(minHeight: 44)
             .accessibilityLabel(active ? "Pause" : "Play")
             if !inline {
-                Button("Next", systemImage: "forward.end.fill") { playback.next() }
+                Button("Next", systemImage: "forward.fill") { playback.next() }
                     .labelStyle(.iconOnly)
                     .buttonStyle(.plain)
                     .frame(minWidth: 35, minHeight: 44)
